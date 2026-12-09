@@ -151,7 +151,7 @@ function keepAll(){dups.forEach(function(d){d.keep=true});render()}
 function applyDups(){var k=0;dups.forEach(function(d){if(d.keep){S.pool.push({id:nid(),name:d.name,role:d.role,ty:d.ty,wk:d.wk,rt:d.rt,ct:d.ct});k++}});var r=dups.length-k;dups=[];save();render();msg(k+" duplicate(s) kept, "+r+" removed.",true)}
 function clearPool(){dups=[];S.pool=[];save();render();msg("Player list cleared.",true)}
 function saveCfg(){var a=+s1.value,b=+s2.value,c=+s3.value;if(!(a>0&&b>0&&c>=0))return msg("Check the settings values.");
- S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:3,aro:+s8.value||2.5};save();render();msg("Settings saved.",true)}
+ S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:5,aro:+s8.value||2.5};save();render();msg("Settings saved.",true)}
 var armed=false;
 function resetAll(){var b=document.getElementById("rb");
  if(!armed){armed=true;b.textContent="Tap again to restore starting teams";setTimeout(function(){armed=false;b.textContent="Reset auction"},4000);return}
@@ -162,7 +162,7 @@ function normCt(s){s=String(s||"").toLowerCase();if(/dia/.test(s))return"D";if(/
 function sameName(a,b){var x=norm(a),y=norm(b);return x===y||x.split(" ").sort().join()===y.split(" ").sort().join()}
 function isWk(p){return !!p.wk||p.ty==="WK"}
 function skill(p){return p.ty==="WK"?"BAT":(p.ty||(isWk(p)?"BAT":""))}
-function tg(){return S.cfg.tgv===3&&S.cfg.tg?S.cfg.tg:{WK:2,BAT:3,AR:7,BOWL:0}}
+function tg(){return S.cfg.tgv===5&&S.cfg.tg?S.cfg.tg:{WK:2,BAT:2,AR:8,BOWL:0}}
 function grp(ty){return tg().BOWL===0&&(ty==="AR"||ty==="BOWL")?"ARB":ty}
 function hasRt(p){return typeof p.rt==="number"&&!isNaN(p.rt)}
 function prof(t){var x=calc(t),T=tg(),r={BAT:0,AR:0,BOWL:0},sl={BAT:0,AR:0,BOWL:0},nw=0,wu=0,c={D:0,G:0,S:0,B:0},rs=0,rn=0,need={},tot=0,gap=0;
@@ -201,7 +201,7 @@ function renderTB(){var T=tg(),R=prof("Rockstars"),L=[],h="",P=curP(),fr=[];
  TEAMS.forEach(function(t){if(t.n==="Rockstars")return;var o=prof(t.n);
   if(o.rn>=4&&o.fit>=0.7&&(o.avg>=R.avg||o.c.D+o.c.G>=R.c.D+R.c.G))L.push("⚠️ "+t.n+" is building a strong team: "+Math.round(o.fit*100)+"% mix, average rating "+o.avg.toFixed(1)+" (yours "+(R.rn?R.avg.toFixed(1):"–")+").")});
  var tk=0;TEAMS.forEach(function(t){tk+=prof(t.n).need.WK});
- if(tk>0&&S.pool.some(function(p){return p.ty||p.wk})){var pk=S.pool.filter(isWk).length;if(pk<tk)L.push("🔴 Not enough wicket-keepers left: "+pk+" in the list, "+tk+" still needed across teams ("+T.WK+" per team is mandatory).");else if(pk<=tk+2)L.push("🟠 Wicket-keepers are running low: "+pk+" left in the list, "+tk+" still needed across teams.")}
+ if(tk>0&&S.pool.some(function(p){return p.ty||p.wk})){var pk=S.pool.filter(isWk).length;if(pk<tk)L.push("🔴 Not enough wicket-keepers left: "+pk+" in the list, "+tk+" still needed across teams ("+T.WK+" per team required).");else if(pk<=tk+2)L.push("🟠 Wicket-keepers are running low: "+pk+" left in the list, "+tk+" still needed across teams.")}
  if(R.need.WK>0&&R.x.slots<=R.need.WK)L.push("🔴 Every remaining Rockstars slot must be a wicket-keeper.");
  h+=L.map(function(x){return'<div style="margin-top:6px">'+esc(x)+'</div>'}).join("");
  document.getElementById("al").innerHTML=h||'<span style="color:var(--mut)">Pick a player to see how the bid affects each team.</span>';
