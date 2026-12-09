@@ -48,7 +48,7 @@ details summary{cursor:pointer;color:var(--mut)}
   <input type="file" id="xf" accept=".xlsx,.xls,.csv,.numbers,application/vnd.apple.numbers" onchange="upl(this)">
   <div id="dp"></div>
   <input id="ps" type="search" placeholder="Search player name…" oninput="srch()" style="margin-top:8px">
-  <div class="row" style="margin-top:8px"><select id="pl" onchange="pick()"></select><button class="g" style="width:100%" onclick="clearPool()">Clear list</button></div>
+  <div class="row" style="margin-top:8px"><select id="pl" onchange="pick()"></select><button class="g" style="width:100%" onclick="resetPool()">Reset list</button></div>
   <div class="row" style="margin-top:8px"><button onclick="rnd()">🎲 Random player</button><button class="g" style="width:100%;color:var(--bad)" onclick="unsold()">Unsold → end of list</button></div>
   <label>Player name</label><input id="pn" placeholder="e.g. Rahul Sharma" autocomplete="off" oninput="render()">
   <div class="row">
@@ -153,7 +153,7 @@ function simMatch(n,known){var a=norm(n),ta=a.split(" "),ac=a.replace(/ /g,"");
 var dups=[],uid=0;function nid(){return Date.now()+"_"+(uid++)}
 function keepAll(){dups.forEach(function(d){d.keep=true});render()}
 function applyDups(){var k=0;dups.forEach(function(d){if(d.keep){S.pool.push({id:nid(),name:d.name,role:d.role,ty:d.ty,wk:d.wk,rt:d.rt,ct:d.ct});k++}});var r=dups.length-k;dups=[];save();render();msg(k+" duplicate(s) kept, "+r+" removed.",true)}
-function clearPool(){dups=[];S.pool=[];save();render();msg("Player list cleared.",true)}
+function resetPool(){dups=[];S.pool=poolSeed().filter(function(p){return !S.players.some(function(q){return sameName(q.name,p.name)})});document.getElementById("ps").value="";document.getElementById("pn").value="";document.getElementById("pl").value="";save();render();msg("List reset to "+S.pool.length+" players.",true)}
 function saveCfg(){var a=+s1.value,b=+s2.value,c=+s3.value;if(!(a>0&&b>0&&c>=0))return msg("Check the settings values.");
  S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:5,aro:+s8.value||2.5};save();render();msg("Settings saved.",true)}
 var armed=false;
