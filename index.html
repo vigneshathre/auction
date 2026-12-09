@@ -28,7 +28,7 @@ button.g{background:transparent;color:var(--mut);border:1px solid var(--bd);widt
 .t{border-top:4px solid var(--c)}
 .t.me{box-shadow:0 0 0 2px var(--pri)}
 .t h2{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0;text-align:center}
 .stats div{background:var(--bg);border-radius:8px;padding:6px}
 .stats b{display:block;font-size:15px}.stats span{font-size:11px;color:var(--mut)}
 .bar{height:6px;background:var(--bd);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--c)}
@@ -57,6 +57,7 @@ details summary{cursor:pointer;color:var(--mut)}
       <option value="A">Auction buy</option><option value="V">Vice captain</option><option value="R">Retained</option><option value="C">Captain (free)</option></select></div>
   </div>
   <label>Sold price</label><input id="pp" type="number" inputmode="numeric" placeholder="Final bid" oninput="render()">
+  <label style="display:flex;gap:8px;align-items:center;color:var(--tx);font-size:14px;margin-top:10px"><input type="checkbox" id="rtmc" style="width:auto"> Used RTM (team matched the winning bid)</label>
   <div style="margin-top:10px">Max bid for selected team: <span class="big" id="mx">–</span></div>
   <div id="bl" style="font-size:13px;color:var(--mut)"></div>
   <div class="chips" id="chips"></div>
@@ -68,6 +69,8 @@ details summary{cursor:pointer;color:var(--mut)}
 
 <div class="teams" id="teams"></div>
 
+<button style="margin-top:4px" onclick="exportX()">Export teams to Excel</button>
+
 <details class="card" style="margin-top:12px"><summary>Settings</summary>
   <div class="row">
     <div><label>Kitty per team</label><input id="s1" type="number" inputmode="numeric"></div>
@@ -77,8 +80,10 @@ details summary{cursor:pointer;color:var(--mut)}
   <label>Target squad mix (AR counts bowlers too while BOWL is 0; should add up to the squad size)</label>
   <div class="row" style="grid-template-columns:repeat(4,1fr)"><div><label>WK</label><input id="s4" type="number" inputmode="numeric"></div><div><label>BAT</label><input id="s5" type="number" inputmode="numeric"></div><div><label>AR</label><input id="s6" type="number" inputmode="numeric"></div><div><label>BOWL</label><input id="s7" type="number" inputmode="numeric"></div></div>
   <label>Overs an all-rounder is expected to bowl (bowlers bowl 3 each, 20 overs in total)</label><input id="s8" type="number" inputmode="decimal">
+  <label>RTM cards per team (each one lets a team match a winning bid once)</label><input id="s9" type="number" inputmode="numeric">
   <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Save settings</button><button class="g" id="rb" onclick="resetAll()" style="width:100%">Reset auction</button></div>
 </details>
+<div style="text-align:center;font-size:11px;color:var(--mut);margin:14px 0 6px">App version: 9 Dec, build 4</div>
 
 <script>
 var TEAMS=[{n:"Rockstars",c:"#1d4ed8"},{n:"Strikers",c:"#dc2626"},{n:"Superkings",c:"#6b7280"},{n:"Warriors",c:"#eab308"}];
@@ -88,17 +93,17 @@ var DEF=[["Rockstars", "Vignesh Athre", "C", 0, "WK", 5, "S"], ["Rockstars", "Sa
 var POOL=[["Uday", "AR", 6.0, "S", "All-Rounder"], ["Yuvaraj B", "BAT", 5.0, "B", "Batter"], ["Gopinath Mohan", "AR", 7.0, "S", "All-Rounder"], ["Vinod Chetta", "AR", 6.5, "S", "All-Rounder"], ["Guruappa", "BAT", 5.0, "B", "Batter"], ["Satish V", "WK", 6.0, "B", "Wicket Keeper"], ["Gurumurthy Zoho", "AR", 7.0, "G", "All-Rounder"], ["Sai Praneeth", "AR", 8.0, "G", "All-Rounder"], ["Sridhar", "AR", 6.0, "S", "All-Rounder"], ["Karthikeyan KKK", "AR", 8.0, "G", "All-Rounder"], ["Srinivas Casa", "AR", 6.0, "S", "All-Rounder"], ["Arvind", "AR", 6.0, "S", "All-Rounder"], ["Sivabalan", "AR", 6.0, "S", "All-Rounder"], ["Siva", "AR", 7.0, "S", "All-Rounder"], ["Deepak Zoho", "AR", 8.5, "D", "All-Rounder"], ["Aero Arun", "AR", 7.0, "S", "All-Rounder"], ["Jagan", "BAT", 5.0, "B", "Batter"], ["Raghu CG", "BAT", 6.0, "S", "Batter"], ["Karthik Reddy", "AR", 7.5, "G", "All-Rounder"], ["Sreejith Padappayil", "AR", 7.0, "G", "All-Rounder"], ["KSS", "BAT", 5.0, "B", "Batter"], ["Narsi CG", "WK", 5.5, "B", "Wicket Keeper"], ["Ram", "AR", 7.0, "S", "All-Rounder"], ["Kathik Aero", "AR", 7.0, "G", "All-Rounder"], ["Gokul G", "AR", 6.5, "S", "All-Rounder"], ["Shyam", "AR", 6.0, "S", "All-Rounder"], ["Rangaraj", "AR", 8.5, "D", "All-Rounder"], ["Krishnan", "AR", 8.5, "D", "All-Rounder"], ["Sundar Zoho", "BAT", 5.5, "B", "Batter"], ["Anush", "AR", 7.5, "G", "All-Rounder"], ["Manikandan", "AR", 8.5, "D", "All-Rounder"], ["Yogi", "WK", 7.0, "S", "Wicket Keeper"], ["Ananth", "AR", 9.0, "D", "All-Rounder"], ["AIA Aswin", "AR", 6.5, "S", "All-Rounder"], ["Dhruvan", "AR", 6.0, "S", "All-Rounder"], ["Achu", "AR", 6.0, "S", "All-Rounder"]];
 function poolSeed(){return POOL.map(function(d,i){return{id:"s"+i,name:d[0],role:d[4],ty:d[1],wk:d[1]==="WK",rt:d[2],ct:d[3]}})}
 function seed(){return DEF.map(function(d,i){return{id:i+1,team:d[0],name:d[1],type:d[2],price:d[3],ty:d[4],wk:d[4]==="WK",rt:d[5],ct:d[6]}})}
-var S={cfg:{kitty:165000,size:12,base:5000},players:seed(),pool:poolSeed(),pseed:true};
+var S={cfg:{kitty:165000,size:12,base:5000},players:seed(),pool:poolSeed(),pseed:2};
 try{var raw=localStorage.getItem("auction-v3");if(raw)S=JSON.parse(raw)}catch(e){}
 S.pool=S.pool||[];
 S.players.forEach(function(p){var d=DEF.filter(function(x){return x[1]===p.name&&x[0]===p.team})[0];if(d&&p.rt===undefined){p.ty=d[4];p.wk=d[4]==="WK";p.rt=d[5];p.ct=d[6]}});
-if(!S.pseed){var have=S.pool.concat(S.players).map(function(p){return norm(p.name)});poolSeed().forEach(function(p){if(have.indexOf(norm(p.name))<0)S.pool.push(p)});S.pseed=true}
+if(S.pseed!==2){var have=S.pool.concat(S.players).map(function(p){return norm(p.name)});poolSeed().forEach(function(p){if(have.indexOf(norm(p.name))<0)S.pool.push(p)});S.pseed=2}
 function save(){try{localStorage.setItem("auction-v3",JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function fmt(n){return Number(n).toLocaleString("en-IN")}
 function calc(t){var p=S.players.filter(function(x){return x.team===t}),sp=p.reduce(function(a,x){return a+x.price},0);
  var slots=S.cfg.size-p.length,bal=S.cfg.kitty-sp;
- return{p:p,sp:sp,bal:bal,slots:slots,max:slots>0?Math.max(0,bal-(slots-1)*S.cfg.base):0,cap:p.some(function(x){return x.type==="C"})}}
+ return{rtm:Math.max(0,(S.cfg.rtm==null?1:S.cfg.rtm)-p.filter(function(x){return x.rtm}).length),p:p,sp:sp,bal:bal,slots:slots,max:slots>0?Math.max(0,bal-(slots-1)*S.cfg.base):0,cap:p.some(function(x){return x.type==="C"})}}
 function msg(t,ok){var m=document.getElementById("msg");m.textContent=t;m.style.color=ok?"var(--ok)":"var(--bad)"}
 function sold(){
  var n=document.getElementById("pn").value.trim(),t=document.getElementById("pt").value,k=document.getElementById("pk").value,
@@ -107,13 +112,31 @@ function sold(){
  if(!n)return msg("Enter the player name.");
  if(c.slots<1)return msg(t+" already has a full squad.");
  if(k==="C"&&c.cap)return msg(t+" already has a captain.");
+ var rtm=document.getElementById("rtmc").checked;if(rtm&&k!=="A")return msg("RTM can only be used on an auction buy.");if(rtm&&c.rtm<1)return msg(t+" has no RTM left.");
  if(k!=="C"&&!(pr>0))return msg("Enter the sold price.");
  if(k!=="C"&&pr>c.max)return msg(t+" can bid at most "+fmt(c.max)+".");
  if(k==="C"&&c.slots>0&&c.bal-(c.slots-1)*S.cfg.base<0)return msg("Not enough kitty.");
- var di=S.pool.findIndex(function(p){return p.name.toLowerCase()===n.toLowerCase()}),pe=di>=0?S.pool[di]:{};S.players.push({id:Date.now(),name:n,team:t,type:k,price:pr,ty:pe.ty,wk:pe.wk,rt:pe.rt,ct:pe.ct});if(di>=0)S.pool.splice(di,1);document.getElementById("ps").value="";save();
+ var di=S.pool.findIndex(function(p){return p.name.toLowerCase()===n.toLowerCase()}),pe=di>=0?S.pool[di]:{};S.players.push({id:Date.now(),name:n,team:t,type:k,price:pr,ty:pe.ty,wk:pe.wk,rt:pe.rt,ct:pe.ct,rtm:rtm||undefined});document.getElementById("rtmc").checked=false;if(di>=0)S.pool.splice(di,1);document.getElementById("ps").value="";save();
  document.getElementById("pn").value="";document.getElementById("pp").value="";
- render();msg(n+" added to "+t+" for "+fmt(pr)+".",true);
+ render();msg(n+" added to "+t+" for "+fmt(pr)+(rtm?" (RTM used)":"")+".",true);
 }
+function saveFile(name,blob){
+ function done(){msg("Exported "+name+".",true)}
+ function viaLink(){var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},4000);done()}
+ function viaShare(){try{var f=new File([blob],name,{type:blob.type});if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:name}).then(done,function(e){if(!(e&&e.name==="AbortError"))viaLink()})}catch(e){}viaLink()}
+ if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){if(!d)return viaShare();return d.save({filename:name,data:blob}).then(done,function(e){if(!(e&&e.code==="declined"))msg("Could not save the file here. Open the app from your home screen to export.")})},function(){viaShare()})}else viaShare()}
+function exportX(){
+ if(!window.XLSX)return msg("The Excel library did not load. Check your connection and reload.");
+ var sum=[["Team","Players","Spent","Balance","Slots left","Max bid","RTM left","Avg rating","WK","BAT","AR","BOWL"]],all=[["Team","Player","Role","Rating","Category","Type","Price","RTM"]],sheets=[];
+ TEAMS.forEach(function(t){var x=calc(t.n),o=prof(t.n),rows=[["Player","Role","Rating","Category","Type","Price","RTM"]];
+  x.p.forEach(function(p){var r=[p.name,role(p)?TN[role(p)]:"",hasRt(p)?p.rt:"",p.ct?CN[p.ct]:"",KIND[p.type],p.price,p.rtm?"Yes":""];rows.push(r);all.push([t.n].concat(r))});
+  rows.push([]);rows.push(["Spent","","","","",x.sp]);rows.push(["Balance","","","","",x.bal]);rows.push(["RTM left","","","","",x.rtm]);
+  sum.push([t.n,x.p.length,x.sp,x.bal,x.slots,x.max,x.rtm,o.rn?Math.round(o.avg*100)/100:"",o.r.WK,o.r.BAT,o.r.AR,o.r.BOWL]);
+  sheets.push([t.n,rows,[20,14,8,10,14,10,6]])});
+ var wb=XLSX.utils.book_new();
+ [["Summary",sum,[14,9,9,9,10,9,9,10,5,5,5,6]]].concat(sheets,[["All players",all,[14,20,14,8,10,14,10,6]]]).forEach(function(z){var ws=XLSX.utils.aoa_to_sheet(z[1]);ws["!cols"]=z[2].map(function(w){return{wch:w}});XLSX.utils.book_append_sheet(wb,ws,z[0])});
+ var buf=XLSX.write(wb,{bookType:"xlsx",type:"array"}),blob=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+ saveFile("Auction_Teams_"+new Date().toISOString().slice(0,10)+".xlsx",blob)}
 function rm(id){S.players=S.players.filter(function(x){return x.id!==id});save();render();msg("Player removed.",true)}
 function upl(inp){var f=inp.files[0];if(!f)return;
  if(!window.XLSX)return msg("Excel reader could not load. Check your connection and reload.");
@@ -155,11 +178,11 @@ function keepAll(){dups.forEach(function(d){d.keep=true});render()}
 function applyDups(){var k=0;dups.forEach(function(d){if(d.keep){S.pool.push({id:nid(),name:d.name,role:d.role,ty:d.ty,wk:d.wk,rt:d.rt,ct:d.ct});k++}});var r=dups.length-k;dups=[];save();render();msg(k+" duplicate(s) kept, "+r+" removed.",true)}
 function resetPool(){dups=[];S.pool=poolSeed().filter(function(p){return !S.players.some(function(q){return sameName(q.name,p.name)})});document.getElementById("ps").value="";document.getElementById("pn").value="";document.getElementById("pl").value="";save();render();msg("List reset to "+S.pool.length+" players.",true)}
 function saveCfg(){var a=+s1.value,b=+s2.value,c=+s3.value;if(!(a>0&&b>0&&c>=0))return msg("Check the settings values.");
- S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:5,aro:+s8.value||2.5};save();render();msg("Settings saved.",true)}
+ S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:5,aro:+s8.value||2.5,rtm:Math.max(0,Math.round(+s9.value||0))};save();render();msg("Settings saved.",true)}
 var armed=false;
 function resetAll(){var b=document.getElementById("rb");
  if(!armed){armed=true;b.textContent="Tap again to restore starting teams and list";setTimeout(function(){armed=false;b.textContent="Reset auction"},4000);return}
- S.players=seed();S.pool=poolSeed();S.pseed=true;dups=[];save();armed=false;b.textContent="Reset auction";render()}
+ S.players=seed();S.pool=poolSeed();S.pseed=2;dups=[];save();armed=false;b.textContent="Reset auction";render()}
 var TN={WK:"wicket-keeper",BAT:"batter",AR:"all-rounder",BOWL:"bowler"},CN={D:"Diamond",G:"Gold",S:"Silver",B:"Bronze"},TY=["WK","BAT","AR","BOWL"];
 function parseTy(s){s=String(s||"").toLowerCase();var wk=/keep|wk|w\/k/.test(s),ty="";if(/all/.test(s))ty="AR";else if(/bowl/.test(s))ty="BOWL";else if(/bat/.test(s))ty="BAT";return{ty:ty,wk:wk}}
 function normCt(s){s=String(s||"").toLowerCase();if(/dia/.test(s))return"D";if(/gold/.test(s))return"G";if(/silv/.test(s))return"S";if(/bron/.test(s))return"B";return""}
@@ -213,22 +236,22 @@ function render(){
  sel.value=cur;
  var k=document.getElementById("pk").value,pe=document.getElementById("pp");pe.disabled=k==="C";
  var c=calc(cur),mx=document.getElementById("mx");
- mx.textContent=c.slots>0?fmt(c.max):"Squad full";document.getElementById("bl").textContent="Kitty balance: "+fmt(c.bal)+" · Slots left: "+c.slots;
+ mx.textContent=c.slots>0?fmt(c.max):"Squad full";document.getElementById("bl").textContent="Kitty balance: "+fmt(c.bal)+" · Slots left: "+c.slots+" · RTM left: "+c.rtm;
  var pr=Number(pe.value);mx.style.color=(k!=="C"&&pr>c.max)?"var(--bad)":"var(--tx)";
  document.getElementById("chips").innerHTML=TEAMS.map(function(t){var x=calc(t.n);
-  return'<span class="chip" style="border-color:'+t.c+'"><img src="'+LOGO[t.n]+'" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;margin-right:4px;border-radius:3px">'+t.n+' max <b>'+(x.slots>0?fmt(x.max):"full")+'</b> <span style="color:var(--mut)">· Bal '+fmt(x.bal)+'</span></span>'}).join("");
+  return'<span class="chip" style="border-color:'+t.c+'"><img src="'+LOGO[t.n]+'" alt="" style="width:16px;height:16px;object-fit:contain;vertical-align:-3px;margin-right:4px;border-radius:3px">'+t.n+' max <b>'+(x.slots>0?fmt(x.max):"full")+'</b> <span style="color:var(--mut)">· Bal '+fmt(x.bal)+' · RTM '+x.rtm+'</span></span>'}).join("");
  document.getElementById("teams").innerHTML=TEAMS.map(function(t){var x=calc(t.n),pct=Math.max(0,x.bal/S.cfg.kitty*100);
   return'<div class="card t'+(t.n==="Rockstars"?" me":"")+'" style="--c:'+t.c+'"><h2><span style="display:flex;align-items:center;gap:8px"><img src="'+LOGO[t.n]+'" alt="" style="width:36px;height:36px;object-fit:contain;border-radius:6px">'+t.n+'</span><small style="color:var(--mut);font-weight:400">'+x.p.length+'/'+S.cfg.size+'</small></h2>'+
-  '<div class="stats"><div><b>'+fmt(x.bal)+'</b><span>Balance</span></div><div><b>'+fmt(x.max)+'</b><span>Max bid</span></div><div><b>'+x.slots+'</b><span>Slots left</span></div></div>'+
+  '<div class="stats"><div><b>'+fmt(x.bal)+'</b><span>Balance</span></div><div><b>'+fmt(x.max)+'</b><span>Max bid</span></div><div><b>'+x.slots+'</b><span>Slots left</span></div><div><b>'+x.rtm+'</b><span>RTM left</span></div></div>'+
   '<div class="bar"><i style="width:'+pct+'%"></i></div><ul>'+
-  (x.p.length?x.p.map(function(p){return'<li><span>'+esc(p.name)+' <small>'+KIND[p.type]+'</small></span><span>'+fmt(p.price)+'<button aria-label="Remove" onclick="rm('+p.id+')">×</button></span></li>'}).join(""):'<div class="empty">No players yet</div>')+'</ul></div>'}).join("");
+  (x.p.length?x.p.map(function(p){return'<li><span>'+esc(p.name)+' <small>'+KIND[p.type]+(p.rtm?' · RTM':'')+'</small></span><span>'+fmt(p.price)+'<button aria-label="Remove" onclick="rm('+p.id+')">×</button></span></li>'}).join(""):'<div class="empty">No players yet</div>')+'</ul></div>'}).join("");
  var dp=document.getElementById("dp");
  dp.innerHTML=dups.length?'<div class="card" style="border-color:var(--bad);margin:10px 0 0"><b>'+dups.length+' duplicate name(s) found</b><div class="empty">Tick the ones you want to keep. Unticked ones will be removed.</div>'+dups.map(function(d,i){return'<label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--tx);margin:6px 0"><input type="checkbox" style="width:auto" '+(d.keep?'checked ':'')+'onchange="dups['+i+'].keep=this.checked"><span>'+esc(d.name)+' <small style="color:var(--mut)">'+esc(d.where)+'</small></span></label>'}).join("")+'<div class="row" style="margin-top:8px"><button onclick="applyDups()">Confirm</button><button class="g" style="width:100%" onclick="keepAll()">Keep all</button></div></div>':'';
  var pl=document.getElementById("pl"),pv=pl.value;
  pl.innerHTML='<option value="">Pick from list ('+vis().length+(document.getElementById("ps").value.trim()?' of '+S.pool.length:'')+')</option>'+vis().map(function(p){return'<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join("");
  pl.value=pv;if(pl.value!==pv)pl.value="";
- renderTB();var TT=tg();s4.value=TT.WK;s5.value=TT.BAT;s6.value=TT.AR;s7.value=TT.BOWL;s8.value=S.cfg.aro||2.5;s1.value=S.cfg.kitty;s2.value=S.cfg.size;s3.value=S.cfg.base;
+ renderTB();var TT=tg();s4.value=TT.WK;s5.value=TT.BAT;s6.value=TT.AR;s7.value=TT.BOWL;s8.value=S.cfg.aro||2.5;s9.value=S.cfg.rtm==null?1:S.cfg.rtm;s1.value=S.cfg.kitty;s2.value=S.cfg.size;s3.value=S.cfg.base;
 }
 render();
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").then(function(r){r.update()}).catch(function(){});
 </script></body></html>
