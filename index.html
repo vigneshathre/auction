@@ -38,6 +38,7 @@ li small{color:var(--mut)}
 li button{width:auto;padding:2px 8px;background:transparent;color:var(--bad);border:0;font-size:18px}
 details summary{cursor:pointer;color:var(--mut)}
 .empty{color:var(--mut);font-size:13px;padding:6px 0}
+.tb{border-left:4px solid var(--c);background:var(--bg);border-radius:8px;padding:8px;margin-top:8px;font-size:13px}.tbs{color:var(--mut);margin-top:3px}
 </style><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script></head><body>
 <h1>🏏 Player Auction Tracker</h1>
 
@@ -49,7 +50,7 @@ details summary{cursor:pointer;color:var(--mut)}
   <input id="ps" type="search" placeholder="Search player name…" oninput="srch()" style="margin-top:8px">
   <div class="row" style="margin-top:8px"><select id="pl" onchange="pick()"></select><button class="g" style="width:100%" onclick="clearPool()">Clear list</button></div>
   <div class="row" style="margin-top:8px"><button onclick="rnd()">🎲 Random player</button><button class="g" style="width:100%;color:var(--bad)" onclick="unsold()">Unsold → end of list</button></div>
-  <label>Player name</label><input id="pn" placeholder="e.g. Rahul Sharma" autocomplete="off">
+  <label>Player name</label><input id="pn" placeholder="e.g. Rahul Sharma" autocomplete="off" oninput="render()">
   <div class="row">
     <div><label>Sold to</label><select id="pt" onchange="render()"></select></div>
     <div><label>Type</label><select id="pk" onchange="render()">
@@ -63,6 +64,8 @@ details summary{cursor:pointer;color:var(--mut)}
   <div id="msg"></div>
 </div>
 
+<div class="card"><b>Team builder</b><div id="al" style="margin:8px 0;font-size:14px"></div><div id="tb"></div></div>
+
 <div class="teams" id="teams"></div>
 
 <details class="card" style="margin-top:12px"><summary>Settings</summary>
@@ -71,6 +74,9 @@ details summary{cursor:pointer;color:var(--mut)}
     <div><label>Squad size</label><input id="s2" type="number" inputmode="numeric"></div>
   </div>
   <label>Minimum / base price per player (used to reserve money for unfilled slots)</label><input id="s3" type="number" inputmode="numeric">
+  <label>Target squad mix (AR counts bowlers too while BOWL is 0; should add up to the squad size)</label>
+  <div class="row" style="grid-template-columns:repeat(4,1fr)"><div><label>WK</label><input id="s4" type="number" inputmode="numeric"></div><div><label>BAT</label><input id="s5" type="number" inputmode="numeric"></div><div><label>AR</label><input id="s6" type="number" inputmode="numeric"></div><div><label>BOWL</label><input id="s7" type="number" inputmode="numeric"></div></div>
+  <label>Overs an all-rounder is expected to bowl (bowlers bowl 3 each, 20 overs in total)</label><input id="s8" type="number" inputmode="decimal">
   <div class="row" style="margin-top:10px"><button onclick="saveCfg()">Save settings</button><button class="g" id="rb" onclick="resetAll()" style="width:100%">Reset auction</button></div>
 </details>
 
@@ -100,7 +106,7 @@ function sold(){
  if(k!=="C"&&!(pr>0))return msg("Enter the sold price.");
  if(k!=="C"&&pr>c.max)return msg(t+" can bid at most "+fmt(c.max)+".");
  if(k==="C"&&c.slots>0&&c.bal-(c.slots-1)*S.cfg.base<0)return msg("Not enough kitty.");
- S.players.push({id:Date.now(),name:n,team:t,type:k,price:pr});var di=S.pool.findIndex(function(p){return p.name.toLowerCase()===n.toLowerCase()});if(di>=0)S.pool.splice(di,1);document.getElementById("ps").value="";save();
+ var di=S.pool.findIndex(function(p){return p.name.toLowerCase()===n.toLowerCase()}),pe=di>=0?S.pool[di]:{};S.players.push({id:Date.now(),name:n,team:t,type:k,price:pr,ty:pe.ty,rt:pe.rt,ct:pe.ct});if(di>=0)S.pool.splice(di,1);document.getElementById("ps").value="";save();
  document.getElementById("pn").value="";document.getElementById("pp").value="";
  render();msg(n+" added to "+t+" for "+fmt(pr)+".",true);
 }
@@ -109,19 +115,21 @@ function upl(inp){var f=inp.files[0];if(!f)return;
  if(!window.XLSX)return msg("Excel reader could not load. Check your connection and reload.");
  var r=new FileReader();
  r.onload=function(e){try{
-  var wb=XLSX.read(e.target.result,{type:"array"}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}),add=0,nd=[],known=[];S.players.forEach(function(p){known.push({n:p.name,w:"bought by "+p.team})});S.pool.forEach(function(p){known.push({n:p.name,w:"in the list"})});
+  var wb=XLSX.read(e.target.result,{type:"array"}),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""}),add=0,rd=0,nd=[],known=[];S.players.forEach(function(p){known.push({n:p.name,w:"bought by "+p.team})});S.pool.forEach(function(p){known.push({n:p.name,w:"in the list"})});
   rows.forEach(function(o){var low={},ks=Object.keys(o);ks.forEach(function(k){low[k.trim().toLowerCase()]=o[k]});
    var n=String(low.name||low.player||low["player name"]||low["full name"]||low.names||o[ks[0]]||"").trim();if(!n)return;
-   var role=String(low.role||low.type||"").trim(),dup=simMatch(n,known);
-   if(dup){nd.push({name:n,role:role,where:dup,keep:false});return}
-   S.pool.push({id:nid(),name:n,role:role});known.push({n:n,w:"earlier in this file"});add++});
-  dups=dups.concat(nd);save();render();msg(add+" players added"+(nd.length?". "+nd.length+" duplicate(s) need your decision below.":"."),add>0);
+   var role=String(low.role||low.type||low["player type"]||low.skill||"").trim(),ty=normTy(role||low.position),rt=parseFloat(low.rating||low.rate||low.score||low.points),ct=normCt(low.category||low.cat||low.tier||low.class||low.grade),dup=simMatch(n,known);
+   if(ty||ct||!isNaN(rt))rd++;
+   var tp=S.players.find(function(q){return sameName(q.name,n)});if(tp){if(ty)tp.ty=ty;if(!isNaN(rt))tp.rt=rt;if(ct)tp.ct=ct}
+   if(dup){nd.push({name:n,role:role,ty:ty,rt:rt,ct:ct,where:dup,keep:false});return}
+   S.pool.push({id:nid(),name:n,role:role,ty:ty,rt:rt,ct:ct});known.push({n:n,w:"earlier in this file"});add++});
+  dups=dups.concat(nd);save();render();msg(add+" players added"+(rd?" ("+rd+" with rating/type/category)":" (no rating, type or category columns found)")+(nd.length?". "+nd.length+" duplicate(s) need your decision below.":"."),add>0);
  }catch(err){msg("Could not read that file. If it is a Numbers file, try File > Export To > Excel or CSV in Numbers.")}
  inp.value=""};
  r.readAsArrayBuffer(f)}
 function vis(){var q=document.getElementById("ps").value.trim().toLowerCase();return S.pool.filter(function(p){return !q||p.name.toLowerCase().indexOf(q)>=0})}
 function srch(){render();var v=vis();if(document.getElementById("ps").value.trim()&&v.length===1){document.getElementById("pl").value=v[0].id;pick()}}
-function pick(){var p=S.pool.find(function(x){return String(x.id)===document.getElementById("pl").value});document.getElementById("pn").value=p?p.name:""}
+function pick(){var p=S.pool.find(function(x){return String(x.id)===document.getElementById("pl").value});document.getElementById("pn").value=p?p.name:"";render()}
 function rnd(){if(!S.pool.length)return msg("The player list is empty. Upload a list first.");
  var fresh=S.pool.filter(function(x){return !x.unsold}),src=fresh.length?fresh:S.pool,p=src[Math.floor(Math.random()*src.length)];document.getElementById("pl").value=p.id;pick();msg("Picked "+p.name+(fresh.length?".":" (from the unsold round)."),true)}
 function unsold(){var pn=document.getElementById("pn"),n=pn.value.trim().toLowerCase(),i=S.pool.findIndex(function(p){return p.name.toLowerCase()===n});
@@ -140,14 +148,50 @@ function simMatch(n,known){var a=norm(n),ta=a.split(" "),ac=a.replace(/ /g,"");
  return null}
 var dups=[],uid=0;function nid(){return Date.now()+"_"+(uid++)}
 function keepAll(){dups.forEach(function(d){d.keep=true});render()}
-function applyDups(){var k=0;dups.forEach(function(d){if(d.keep){S.pool.push({id:nid(),name:d.name,role:d.role});k++}});var r=dups.length-k;dups=[];save();render();msg(k+" duplicate(s) kept, "+r+" removed.",true)}
+function applyDups(){var k=0;dups.forEach(function(d){if(d.keep){S.pool.push({id:nid(),name:d.name,role:d.role,ty:d.ty,rt:d.rt,ct:d.ct});k++}});var r=dups.length-k;dups=[];save();render();msg(k+" duplicate(s) kept, "+r+" removed.",true)}
 function clearPool(){dups=[];S.pool=[];save();render();msg("Player list cleared.",true)}
 function saveCfg(){var a=+s1.value,b=+s2.value,c=+s3.value;if(!(a>0&&b>0&&c>=0))return msg("Check the settings values.");
- S.cfg={kitty:a,size:b,base:c};save();render();msg("Settings saved.",true)}
+ S.cfg={kitty:a,size:b,base:c,tg:{WK:+s4.value||0,BAT:+s5.value||0,AR:+s6.value||0,BOWL:+s7.value||0},tgv:2,aro:+s8.value||2.5};save();render();msg("Settings saved.",true)}
 var armed=false;
 function resetAll(){var b=document.getElementById("rb");
  if(!armed){armed=true;b.textContent="Tap again to restore starting teams";setTimeout(function(){armed=false;b.textContent="Reset auction"},4000);return}
  S.players=seed();save();armed=false;b.textContent="Reset auction";render()}
+var TN={WK:"wicket-keeper",BAT:"batter",AR:"all-rounder",BOWL:"bowler"},CN={D:"Diamond",G:"Gold",S:"Silver",B:"Bronze"},TY=["WK","BAT","AR","BOWL"];
+function normTy(s){s=String(s||"").toLowerCase();if(/keep|wk/.test(s))return"WK";if(/all/.test(s))return"AR";if(/bowl/.test(s))return"BOWL";if(/bat/.test(s))return"BAT";return""}
+function normCt(s){s=String(s||"").toLowerCase();if(/dia/.test(s))return"D";if(/gold/.test(s))return"G";if(/silv/.test(s))return"S";if(/bron/.test(s))return"B";return""}
+function sameName(a,b){var x=norm(a),y=norm(b);return x===y||x.split(" ").sort().join()===y.split(" ").sort().join()}
+function tg(){return S.cfg.tgv===2&&S.cfg.tg?S.cfg.tg:{WK:1,BAT:3,AR:8,BOWL:0}}
+function grp(ty){return tg().BOWL===0&&(ty==="AR"||ty==="BOWL")?"ARB":ty}
+function nd(o,ty){return ty==="BOWL"&&o.need.BOWL<=0?o.need.AR:o.need[ty]}
+function hasRt(p){return typeof p.rt==="number"&&!isNaN(p.rt)}
+function prof(t){var x=calc(t),n={WK:0,BAT:0,AR:0,BOWL:0},c={D:0,G:0,S:0,B:0},rs=0,rn=0,T=tg(),need={},tot=0,gap=0;
+ x.p.forEach(function(p){if(p.ty)n[p.ty]++;if(p.ct)c[p.ct]++;if(hasRt(p)){rs+=p.rt;rn++}});
+ var bf=Math.min(n.BOWL,T.BOWL),arc=n.AR+n.BOWL-bf;need.WK=Math.max(0,T.WK-n.WK);need.BAT=Math.max(0,T.BAT-n.BAT);need.BOWL=T.BOWL-bf;need.AR=Math.max(0,T.AR-arc);TY.forEach(function(k){tot+=T[k];gap+=need[k]});
+ var aro=S.cfg.aro||2.5,ov=Math.min(20,Math.round((3*n.BOWL+aro*n.AR)*10)/10);return{arc:arc,ov:ov,og:20-ov,x:x,n:n,c:c,rn:rn,avg:rn?rs/rn:0,need:need,gap:gap,tot:tot,fit:tot?1-gap/tot:0,miss:x.p.filter(function(p){return !p.ty}).length}}
+function needTxt(o){return TY.filter(function(k){return o.need[k]>0}).map(function(k){return o.need[k]+" "+(k==="AR"?"AR/bowler":k)}).join(", ")}
+function curP(){var n=document.getElementById("pn").value.trim().toLowerCase();return n?S.pool.find(function(p){return p.name.toLowerCase()===n}):null}
+function renderTB(){var T=tg(),R=prof("Rockstars"),L=[],h="",P=curP();
+ if(P){var tn=P.ty?TN[P.ty]:"",prem=P.ct==="D"||P.ct==="G";
+  h+='<div><b>'+esc(P.name)+'</b>'+(P.ct?' · '+CN[P.ct]:'')+(tn?' · '+tn:'')+(hasRt(P)?' · rating '+P.rt:'')+'</div>';
+  if(!P.ty&&!P.ct&&!hasRt(P))L.push("⚪ No rating, type or category found for this player, so there is nothing to analyse.");
+  else{
+   if(P.ty&&nd(R,P.ty)>0){L.push("🟢 Fits Rockstars: you still need "+nd(R,P.ty)+" "+(P.ty==="BOWL"&&R.need.BOWL<=0?"all-rounder/bowler":tn)+" slot(s).");
+    var left=S.pool.filter(function(p){return p!==P&&grp(p.ty)===grp(P.ty)}).length;
+    if(left<=nd(R,P.ty)+1)L.push("🟠 Only "+left+" other "+tn+"(s) left in the list and you need "+nd(R,P.ty)+". Losing "+P.name+" makes this tight.")}
+   else if(P.ty&&R.x.slots>0&&R.x.slots-R.gap<=0)L.push("🟠 Every remaining Rockstars slot is needed for "+needTxt(R)+", so "+P.name+" does not fit your plan.");
+   var any=false;
+   if(R.og>0){var bn=Math.ceil(R.og/3);if(P.ty==="BOWL"||P.ty==="AR")L.push("🟢 Bowling cover: this "+tn+" adds "+(P.ty==="BOWL"?3:(S.cfg.aro||2.5))+" overs. You are at "+R.ov+"/20.");else if(R.x.slots>0&&R.x.slots-bn<=0)L.push("🔴 Rockstars needs "+bn+" more bowler(s) to cover 20 overs and has "+R.x.slots+" slot(s) left, so every slot must go to a bowler.")}
+   TEAMS.forEach(function(t){if(t.n==="Rockstars")return;var o=prof(t.n);if(o.x.slots<1)return;
+    var fills=P.ty&&(nd(o,P.ty)>0||(P.ty==="BOWL"&&o.og>0)),rs=[];if(fills)rs.push("needs a "+tn);if(prem)rs.push("this is a "+CN[P.ct]+" player");if(!rs.length)return;
+    any=true;var hot=(fills&&prem)||(fills&&nd(R,P.ty)>0);
+    L.push((hot?"🔴 ":"🟠 ")+t.n+": "+rs.join(" and ")+". Can bid up to "+fmt(o.x.max)+(o.x.max>R.x.max?" (more than your "+fmt(R.x.max)+")":"")+(fills&&nd(o,P.ty)>0?". Their mix goes "+Math.round(o.fit*100)+"% to "+Math.round((1-(o.gap-1)/o.tot)*100)+"%.":"."))});
+   if(!any)L.push("🟢 No other team urgently needs this player.")}}
+ TEAMS.forEach(function(t){if(t.n==="Rockstars")return;var o=prof(t.n);
+  if(o.rn>=4&&o.fit>=0.7&&(o.avg>=R.avg||o.c.D+o.c.G>=R.c.D+R.c.G))L.push("⚠️ "+t.n+" is building a strong team: "+Math.round(o.fit*100)+"% mix, average rating "+o.avg.toFixed(1)+" (yours "+(R.rn?R.avg.toFixed(1):"–")+").")});
+ h+=L.map(function(x){return'<div style="margin-top:6px">'+esc(x)+'</div>'}).join("");
+ document.getElementById("al").innerHTML=h||'<span style="color:var(--mut)">Pick a player to see how the bid affects each team.</span>';
+ document.getElementById("tb").innerHTML=TEAMS.map(function(t){var o=prof(t.n),pc=Math.round(o.fit*100);
+  return'<div class="tb" style="--c:'+t.c+'"><b>'+t.n+'</b> <span style="float:right">'+pc+'% mix</span><div class="bar"><i style="width:'+pc+'%"></i></div><div class="tbs">Avg rating '+(o.rn?o.avg.toFixed(1):'–')+' · D'+o.c.D+' G'+o.c.G+' S'+o.c.S+' B'+o.c.B+'</div><div class="tbs">'+TY.filter(function(k){return k!=="BOWL"||T.BOWL>0}).map(function(k){return (k==="AR"&&T.BOWL===0?"AR+BOWL":k)+' '+(k==="AR"?o.arc:o.n[k])+'/'+T[k]}).join(' · ')+'</div><div class="tbs">Overs covered '+o.ov+'/20'+(o.og>0?' · needs '+Math.ceil(o.og/3)+' more bowler(s)':'')+'</div><div class="tbs">'+(o.gap?'Needs: '+needTxt(o):'Mix complete')+'</div>'+(o.miss?'<div class="tbs">'+o.miss+' player(s) with no type data</div>':'')+'</div>'}).join("")}
 function render(){
  var sel=document.getElementById("pt"),cur=sel.value||"Rockstars";
  if(!sel.options.length)sel.innerHTML=TEAMS.map(function(t){return"<option>"+t.n+"</option>"}).join("");
@@ -168,7 +212,7 @@ function render(){
  var pl=document.getElementById("pl"),pv=pl.value;
  pl.innerHTML='<option value="">Pick from list ('+vis().length+(document.getElementById("ps").value.trim()?' of '+S.pool.length:'')+')</option>'+vis().map(function(p){return'<option value="'+p.id+'">'+esc(p.name)+'</option>'}).join("");
  pl.value=pv;if(pl.value!==pv)pl.value="";
- s1.value=S.cfg.kitty;s2.value=S.cfg.size;s3.value=S.cfg.base;
+ renderTB();var TT=tg();s4.value=TT.WK;s5.value=TT.BAT;s6.value=TT.AR;s7.value=TT.BOWL;s8.value=S.cfg.aro||2.5;s1.value=S.cfg.kitty;s2.value=S.cfg.size;s3.value=S.cfg.base;
 }
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){});
